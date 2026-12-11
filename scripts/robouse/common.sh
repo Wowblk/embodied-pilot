@@ -8,4 +8,4 @@ worker_args=()
 if [[ -n "${robouse_sim:-}" ]]; then worker_args+=(--sim "$robouse_sim"); fi
 if [[ -n "${ROBOUSE_WORKER_PYTHON:-}" ]]; then worker_args+=(--worker-python "$ROBOUSE_WORKER_PYTHON"); fi
 exec "$ROBOUSE_PYTHON" -m uni_robot_agent.integrations.robouse.environment.server \
-  --backend "$robouse_backend" --cameras "${robouse_cameras[@]}" --no-depth "${worker_args[@]}" "$@"
+  --backend "$robouse_backend" --cameras "${robouse_cameras[@]}" --no-depth ${worker_args[@]+"${worker_args[@]}"} "$@"
