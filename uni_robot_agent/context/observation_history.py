@@ -70,6 +70,50 @@ class Observation:
         metadata.update(images_omitted=True, image_cameras=[], observed_cameras=names)
         self.save()
 
+    def prune_cameras(self, keep_cameras: set[str], *, compact_metadata: bool = False) -> list[str]:
+        """Retain only selected camera images for this observation and archive the rest."""
+        metadata = self.metadata
+        names = list(metadata.get("image_cameras") or [])
+        if not names or len(names) != len(self.images):
+            return []
+        retained_names: list[str] = []
+        pruned_names: list[str] = []
+        retained_images: list[tuple[list, dict]] = []
+        for name, (parts, image) in zip(names, self.images):
+            if name in keep_cameras:
+                retained_names.append(name)
+                retained_images.append((parts, image))
+            else:
+                pruned_names.append(name)
+                parts[:] = [part for part in parts if part is not image]
+        if not pruned_names:
+            return []
+        self.images = retained_images
+        camera_key = "cameras" if "observation" in self.payload else "camera_calibration"
+        cameras = metadata.get(camera_key, {})
+        if compact_metadata and isinstance(cameras, dict):
+            compacted = {}
+            for name, camera in cameras.items():
+                if not isinstance(camera, dict):
+                    continue
+                if name in keep_cameras:
+                    kept = dict(camera)
+                    for drop_key in ("intrinsic_K", "T_world_from_optical"):
+                        kept.pop(drop_key, None)
+                    compacted[name] = kept
+                elif camera.get("image_path"):
+                    compacted[name] = {"image_path": camera["image_path"]}
+            metadata[camera_key] = compacted
+        observed = list(metadata.get("observed_cameras") or names)
+        metadata.update(
+            images_omitted=not retained_names,
+            image_cameras=retained_names,
+            observed_cameras=observed,
+            pruned_cameras=pruned_names,
+        )
+        self.save()
+        return pruned_names
+
 
 def _payload_slots(owner, key):
     """Decode structured results only; never scrape JSON from arbitrary prose."""

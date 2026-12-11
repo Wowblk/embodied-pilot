@@ -97,14 +97,29 @@ def resolve_settings(args, integration_spec, *, explicit=(), agent_enabled=True)
             "context budget/image options require a non-identity context policy"
         )
     policy_options = {
-        "observation_window": {"--context-observation-horizon", "--context-image-token-allowance",
-                               "--context-max-derived-images-per-snapshot"},
-        "sliding_window": {"--context-target-input-tokens", "--context-keep-observation-blocks",
-                           "--context-min-recent-tool-images", "--context-image-eviction-batch-size"},
+        ("observation_window", "episodic_memory"): {
+            "--context-observation-horizon",
+            "--context-image-token-allowance",
+            "--context-max-derived-images-per-snapshot",
+        },
+        ("episodic_memory",): {
+            "--context-keyframe-budget",
+            "--context-keyframe-max-views",
+            "--context-keep-initial-anchor",
+            "--no-context-keep-initial-anchor",
+            "--context-min-keyframe-gap",
+        },
+        ("sliding_window",): {
+            "--context-target-input-tokens",
+            "--context-keep-observation-blocks",
+            "--context-min-recent-tool-images",
+            "--context-image-eviction-batch-size",
+        },
     }
-    for owner, flags in policy_options.items():
-        if args.context_policy != owner and (used := explicit & flags):
-            raise ValueError(f"{sorted(used)[0]} requires --context-policy {owner}")
+    for owners, flags in policy_options.items():
+        if args.context_policy not in owners and (used := explicit & flags):
+            owner_text = " or ".join(owners)
+            raise ValueError(f"{sorted(used)[0]} requires --context-policy {owner_text}")
     local = getattr(args, "deploy", None) == "local"
     if getattr(args, "camera_calibration", None) is not None and not local:
         raise ValueError("--camera-calibration/--no-camera-calibration require --deploy local; "
@@ -209,6 +224,18 @@ def resolve_context_config(args) -> dict:
             "image_token_allowance": args.context_image_token_allowance,
             "max_derived_images_per_snapshot": args.context_max_derived_images_per_snapshot,
         }
+    if policy == "episodic_memory":
+        options = {
+            "observation_horizon": args.context_observation_horizon,
+            "keyframe_budget": args.context_keyframe_budget,
+            "keyframe_max_views": args.context_keyframe_max_views,
+            "keep_initial_anchor": args.context_keep_initial_anchor,
+            "min_keyframe_gap": args.context_min_keyframe_gap,
+            "keep_recent_blocks": args.context_keep_recent_blocks,
+            "max_estimated_input_tokens": getattr(args, "context_max_input_tokens", None),
+            "image_token_allowance": args.context_image_token_allowance,
+            "max_derived_images_per_snapshot": args.context_max_derived_images_per_snapshot,
+        }
     return {"context_policy": policy, "context_options": options}
 
 
@@ -254,8 +281,12 @@ class AgentConfig(BaseModel):
     provider_retries: int = Field(default=2, ge=0)
     provider_retry_backoff_s: int = Field(default=5, ge=0)
     model_parallel_tool_calls: bool = True
-    context_policy: Literal["identity", "sliding_window", "observation_window"] = "identity"
+    context_policy: Literal["identity", "sliding_window", "observation_window", "episodic_memory"] = "identity"
     context_observation_horizon: int = Field(default=2, gt=0)
+    context_keyframe_budget: int = Field(default=3, ge=0)
+    context_keyframe_max_views: int = Field(default=1, gt=0)
+    context_keep_initial_anchor: bool = True
+    context_min_keyframe_gap: int = Field(default=2, gt=0)
     context_image_token_allowance: int = Field(default=1536, gt=0)
     context_max_derived_images_per_snapshot: int = Field(default=4, gt=0)
     context_max_input_tokens: int | None = Field(default=None, gt=0)

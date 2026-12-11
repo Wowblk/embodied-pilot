@@ -57,11 +57,19 @@ def add_model_arguments(parser):
         "--context-policy", choices=list_context_policies(), default="identity"
     )
     context.add_argument("--context-observation-horizon", type=_positive, default=2,
-                         help="Recent tool observation groups retained by observation_window")
+                         help="Recent tool observation groups retained by observation_window / episodic_memory")
+    context.add_argument("--context-keyframe-budget", type=_nonnegative, default=3,
+                         help="Historical episodic keyframes retained by episodic_memory")
+    context.add_argument("--context-keyframe-max-views", type=_positive, default=1,
+                         help="Maximum camera views retained per episodic keyframe")
+    context.add_argument("--context-keep-initial-anchor", action=argparse.BooleanOptionalAction, default=True,
+                         help="Always retain the earliest scene snapshot as an anchor in episodic_memory")
+    context.add_argument("--context-min-keyframe-gap", type=_positive, default=2,
+                         help="Minimum snapshot spacing between episodic keyframes")
     context.add_argument("--context-image-token-allowance", type=_positive, default=1536,
-                         help="Estimated tokens per retained image for observation_window (not billed usage)")
+                         help="Estimated tokens per retained image for observation_window / episodic_memory (not billed usage)")
     context.add_argument("--context-max-derived-images-per-snapshot", type=_positive, default=4,
-                         help="Maximum retained derived images per snapshot for observation_window")
+                         help="Maximum retained derived images per snapshot for observation_window / episodic_memory")
     context.add_argument(
         "--context-max-input-tokens",
         type=_positive,
